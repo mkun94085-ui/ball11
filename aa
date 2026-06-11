@@ -1,0 +1,122 @@
+-- [[ PREMIUM BLADE BALL SYSTEM - V4 UI ENHANCED ]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+
+-- ระบบตั้งค่า
+local SystemEnabled = false
+local AutoParryActive = false
+local HitRange = 15
+local IsAFKMode = false
+
+-- ตรวจสอบคีย์
+local function verifyKeyFormat(enteredKey)
+    if #enteredKey ~= 16 or string.sub(enteredKey, 1, 4) ~= "KEY-" then return false end
+    local sum = 0
+    for i = 5, 15 do sum = sum + string.byte(string.sub(enteredKey, i, i)) end
+    return string.sub(enteredKey, 16, 16) == tostring(sum % 9)
+end
+
+-- ระบบแจ้งเตือน (Notification Popup)
+local function notify(title, text)
+    local Notif = Instance.new("Frame", player.PlayerGui:FindFirstChild("PremiumHub") or ScreenGui)
+    Notif.Size = UDim2.new(0, 250, 0, 70)
+    Notif.Position = UDim2.new(1, -260, 0, 20)
+    Notif.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Instance.new("UICorner", Notif).CornerRadius = UDim.new(0, 8)
+    
+    local T = Instance.new("TextLabel", Notif)
+    T.Text = title; T.Size = UDim2.new(1, 0, 0, 30); T.TextColor3 = Color3.fromRGB(255, 255, 255); T.BackgroundTransparency = 1
+    local D = Instance.new("TextLabel", Notif)
+    D.Text = text; D.Size = UDim2.new(1, 0, 0, 40); D.Position = UDim2.new(0, 0, 0, 30); D.TextColor3 = Color3.fromRGB(200, 200, 200); D.BackgroundTransparency = 1
+    
+    task.wait(3)
+    Notif:TweenPosition(UDim2.new(1, 20, 0, 20), "Out", "Quad", 0.5)
+    task.wait(0.5); Notif:Destroy()
+end
+
+-- สร้าง UI หลัก
+local ScreenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ScreenGui.Name = "PremiumHub"
+ScreenGui.ResetOnSpawn = false
+
+-- สร้างฟังก์ชัน UI ตกแต่ง (ปุ่มกลมๆ สวยๆ)
+local function createButton(name, parent, pos, callback)
+    local btn = Instance.new("TextButton", parent)
+    btn.Size = UDim2.new(0.9, 0, 0, 45)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+-- สร้าง Dashboard
+local function createDashboard()
+    local Frame = Instance.new("Frame", ScreenGui)
+    Frame.Size = UDim2.new(0, 320, 0, 350)
+    Frame.Position = UDim2.new(0.5, -160, 0.5, -175)
+    Frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 15)
+    
+    local Title = Instance.new("TextLabel", Frame)
+    Title.Text = "PREMIUM CONTROL"
+    Title.Size = UDim2.new(1, 0, 0, 50)
+    Title.TextColor3 = Color3.fromRGB(0, 162, 255)
+    Title.BackgroundTransparency = 1
+    Title.Font = Enum.Font.GothamBold
+
+    createButton("ตีอัตโนมัติ: ปิด", Frame, UDim2.new(0.05, 0, 0.2, 0), function(b)
+        AutoParryActive = not AutoParryActive
+        b.Text = AutoParryActive and "ตีอัตโนมัติ: เปิด" or "ตีอัตโนมัติ: ปิด"
+        notify("สถานะระบบ", AutoParryActive and "เปิดใช้งานตีอัตโนมัติ" or "ปิดใช้งานตีอัตโนมัติ")
+    end)
+
+    createButton("Anti-AFK: ปิด", Frame, UDim2.new(0.05, 0, 0.4, 0), function(b)
+        IsAFKMode = not IsAFKMode
+        b.Text = IsAFKMode and "Anti-AFK: เปิด" or "Anti-AFK: ปิด"
+        notify("Anti-AFK", IsAFKMode and "เปิดระบบป้องกันหลุด" or "ปิดระบบป้องกันหลุด")
+    end)
+
+    createButton("ตั้งค่าระยะ: 15 Studs", Frame, UDim2.new(0.05, 0, 0.6, 0), function(b)
+        HitRange = (HitRange == 15 and 25) or (HitRange == 25 and 40) or 15
+        b.Text = "ตั้งค่าระยะ: " .. HitRange .. " Studs"
+        notify("ระยะห่าง", "เปลี่ยนระยะเป็น " .. HitRange .. " สตั๊ด")
+    end)
+    
+    SystemEnabled = true
+end
+
+-- ล็อกอิน
+local LoginFrame = Instance.new("Frame", ScreenGui)
+LoginFrame.Size = UDim2.new(0, 300, 0, 150)
+LoginFrame.Position = UDim2.new(0.5, -150, 0.5, -75)
+LoginFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Instance.new("UICorner", LoginFrame).CornerRadius = UDim.new(0, 15)
+
+local Input = Instance.new("TextBox", LoginFrame)
+Input.Size = UDim2.new(0.8, 0, 0, 35)
+Input.Position = UDim2.new(0.1, 0, 0.2, 0)
+Input.PlaceholderText = "กรอกคีย์..."
+Instance.new("UICorner", Input).CornerRadius = UDim.new(0, 8)
+
+local Btn = Instance.new("TextButton", LoginFrame)
+Btn.Size = UDim2.new(0.8, 0, 0, 35)
+Btn.Position = UDim2.new(0.1, 0, 0.6, 0)
+Btn.Text = "เข้าสู่ระบบ"
+Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 8)
+
+Btn.MouseButton1Click:Connect(function()
+    if verifyKeyFormat(Input.Text) then
+        LoginFrame:Destroy()
+        createDashboard()
+        notify("ยินดีต้อนรับ", "เข้าสู่ระบบพรีเมียมสำเร็จ!")
+    else
+        notify("แจ้งเตือน", "คีย์ไม่ถูกต้อง!")
+    end
+end)
